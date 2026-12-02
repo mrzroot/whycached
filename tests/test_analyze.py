@@ -85,6 +85,14 @@ def test_no_assets_flag(box):
     assert not [f for f in analyze(box.base + "/", check_assets=False).findings if f.layer == "asset"]
 
 
+def test_dynamic_page_is_not_stale(box):
+    n = iter(range(1000))
+    box.routes["/"] = lambda h: (200, dict(HTML, **{"Cache-Control": "no-cache"}), f"<h1>request {next(n)}</h1>")
+    rep = analyze(box.base + "/")
+    assert not any(f.level == "STALE" for f in rep.findings)
+    assert ("NOTE", "origin") in levels(rep)
+
+
 def test_unreachable_reports_error():
     rep = analyze("http://127.0.0.1:1/", timeout=1)
     assert rep.error and rep.worst == "OK"

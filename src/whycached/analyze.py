@@ -96,8 +96,10 @@ def analyze(url: str, headers: Optional[Dict[str, str]] = None, expect: Optional
     path = urlparse(url).path or "/"
 
     # ---- 1. shared cache vs origin ------------------------------------------------
-    differs_q = busted.ok and busted.status == plain.status and busted.sha != plain.sha
-    differs_nc = revalid.ok and revalid.status == plain.status and revalid.sha != plain.sha
+    # the same URL fetched twice gave different bodies: the page is dynamic, so a body mismatch proves nothing
+    dynamic = again.ok and again.status == plain.status and again.sha != plain.sha
+    differs_q = not dynamic and busted.ok and busted.status == plain.status and busted.sha != plain.sha
+    differs_nc = not dynamic and revalid.ok and revalid.status == plain.status and revalid.sha != plain.sha
     exp_plain = exp_fresh = None
     if expect is not None:
         exp_plain = expect in plain.text
@@ -133,11 +135,15 @@ def analyze(url: str, headers: Optional[Dict[str, str]] = None, expect: Optional
                                     ["neither the normal, cache-busted nor no-cache responses contain it: this is not a caching problem",
                                      "the deploy may not have finished, may have gone to a different environment, or the build output does not contain it"],
                                     ["check which build/commit the server runs (a /version endpoint, build id in the HTML) and that the deploy finished"]))
+    elif dynamic:
+        rep.findings.append(Finding("NOTE", "origin", "the page changes on every request, so comparing bodies cannot show a stale cache",
+                                    [f"two identical normal requests returned different bodies (sha {plain.sha} and {again.sha})"],
+                                    ["use --expect TEXT with a string that only the new version contains"]))
     elif served_by_cache and (busted.ok and busted.sha == plain.sha):
         rep.findings.append(Finding("OK", "shared", "a shared cache served this response, but it is identical to the origin's",
                                     [f"{s.layer}: {s.evidence}" for s in states] + [f"normal and cache-busted bodies match (sha {plain.sha})"], []))
 
-    if plain.h("age") not in ("", "0") and plain.h("last-modified") and busted.ok and busted.h("last-modified") and plain.h("last-modified") != busted.h("last-modified") and not differs_q:
+    if plain.h("age") not in ("", "0") and plain.h("last-modified") and busted.ok and busted.h("last-modified") and plain.h("last-modified") != busted.h("last-modified") and busted.sha == plain.sha:
         rep.findings.append(Finding("NOTE", "shared", "Last-Modified differs between cached and fresh copy although the body is identical",
                                     [f"cached: {plain.h('last-modified')}", f"fresh:  {busted.h('last-modified')}"], []))
 
@@ -226,7 +232,7 @@ def analyze(url: str, headers: Optional[Dict[str, str]] = None, expect: Optional
                                         [f"Cache-Control: {plain.h('cache-control')}", "pages that reference new asset names are not picked up until this expires"],
                                         ["HTML should be 'Cache-Control: no-cache' (or a few minutes); only fingerprinted assets deserve long lifetimes"]))
 
-    if not any(f.level in ("STALE", "LIKELY") for f in rep.findings) and not any(f.level == "OK" for f in rep.findings):
+    if not dynamic and not any(f.level in ("STALE", "LIKELY") for f in rep.findings) and not any(f.level == "OK" for f in rep.findings):
         rep.findings.append(Finding("OK", "info", "no caching layer found that would explain an old version",
                                     ["normal, repeated, cache-busted and no-cache requests all return the same content",
                                      "Cache-Control: " + (plain.h("cache-control") or "(none)")],

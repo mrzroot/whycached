@@ -22,6 +22,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--demo", action="store_true", help="run against a local simulated server (offline)")
     ap.add_argument("--version", action="version", version=f"whycached {__version__}")
     a = ap.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):  # a cp1252 console cannot encode the check/cross marks: print '?' instead of crashing
+        sys.stdout.reconfigure(errors="replace")
     color = sys.stdout.isatty() and not a.no_color
 
     if a.demo:

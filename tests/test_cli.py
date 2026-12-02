@@ -1,3 +1,4 @@
+import io
 import json
 import subprocess
 import sys
@@ -9,6 +10,14 @@ def test_demo_runs(capsys):
     assert main(["--demo"]) == 0
     out = capsys.readouterr().out
     assert "STALE" in out and "Cloudflare" in out and "OK (1)" in out
+
+
+def test_demo_on_cp1252_console(monkeypatch):
+    buf = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(buf, encoding="cp1252"))
+    assert main(["--demo"]) == 0
+    sys.stdout.flush()
+    assert b"STALE" in buf.getvalue()
 
 
 def test_json_and_exit_codes(box, capsys):
