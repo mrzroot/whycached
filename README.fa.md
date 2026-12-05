@@ -1,3 +1,5 @@
+<p align="center"><a href="https://mrzroot.github.io/whycached/"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/mrz-banner-dark.svg"><img src=".github/assets/mrz-banner-light.svg" alt="whycached (چرا کش شده): Cache diagnosis" width="100%"></picture></a></p>
+
 <div dir="rtl">
 
 # whycached
